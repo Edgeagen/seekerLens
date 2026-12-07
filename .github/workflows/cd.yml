@@ -1,0 +1,131 @@
+name: CD (Android APK & Release)
+
+on:
+  push:
+    tags:
+      - 'v*.*.*'
+  workflow_dispatch:
+    inputs:
+      build_type:
+        description: Android Gradle build type
+        required: true
+        default: debug
+        type: choice
+        options:
+          - debug
+          - release
+
+permissions:
+  contents: write
+
+jobs:
+  verify:
+    name: Pre-Release Checks
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Secret & client leak scan
+        run: |
+          set -euo pipefail
+          if grep -rnE 'COINGECKO_API_KEY|x-cg-pro-api-key|pro-api\.coingecko\.com|CG-[A-Za-z0-9_-]{16,}' mobile/ landing/ --exclude-dir=node_modules --exclude-dir=.expo --exclude-dir=android --exclude-dir=dist; then
+            echo "ERROR: Secret or direct CoinGecko URL detected in client code!"
+            exit 1
+          fi
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: mobile/package-lock.json
+
+      - name: Mobile typecheck, lint & unit tests
+        working-directory: mobile
+        run: |
+          npm ci
+          npx tsc --noEmit
+          npm run lint:check
+          npx vitest run --exclude scripts/reset-project.test.ts
+
+  build-android-apk:
+    name: Build & Audit Android APK
+    needs: verify
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: mobile/package-lock.json
+
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: 17
+
+      - uses: android-actions/setup-android@v3
+
+      - name: Install mobile dependencies & prebuild Android
+        working-directory: mobile
+        run: |
+          npm ci
+          npx expo prebuild -p android --no-install
+
+      - name: Configure release signing if GitHub Secrets are provided
+        id: signing
+        working-directory: mobile/android
+        env:
+          ANDROID_KEYSTORE_BASE64: ${{ secrets.ANDROID_KEYSTORE_BASE64 }}
+          ANDROID_KEYSTORE_PASSWORD: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
+          ANDROID_KEY_ALIAS: ${{ secrets.ANDROID_KEY_ALIAS }}
+          ANDROID_KEY_PASSWORD: ${{ secrets.ANDROID_KEY_PASSWORD }}
+        run: |
+          set -euo pipefail
+          WANTED_TYPE="${{ inputs.build_type || 'release' }}"
+          if [ "$WANTED_TYPE" = "release" ] && [ -n "$ANDROID_KEYSTORE_BASE64" ]; then
+            echo "$ANDROID_KEYSTORE_BASE64" | base64 -d > app/release.keystore
+            {
+              echo "MYAPP_UPLOAD_STORE_FILE=release.keystore"
+              echo "MYAPP_UPLOAD_KEY_ALIAS=$ANDROID_KEY_ALIAS"
+              echo "MYAPP_UPLOAD_STORE_PASSWORD=$ANDROID_KEYSTORE_PASSWORD"
+              echo "MYAPP_UPLOAD_KEY_PASSWORD=$ANDROID_KEY_PASSWORD"
+            } >> gradle.properties
+            echo "task=assembleRelease" >> "$GITHUB_OUTPUT"
+            echo "apk_glob=app/build/outputs/apk/release/*.apk" >> "$GITHUB_OUTPUT"
+          else
+            echo "Keystore secrets not set or debug requested; building debug APK."
+            echo "task=assembleDebug" >> "$GITHUB_OUTPUT"
+            echo "apk_glob=app/build/outputs/apk/debug/*.apk" >> "$GITHUB_OUTPUT"
+          fi
+
+      - name: Build APK with Gradle
+        working-directory: mobile/android
+        run: ./gradlew ${{ steps.signing.outputs.task }} --no-daemon
+
+      - name: Audit compiled APK for CoinGecko key leakage
+        working-directory: mobile/android
+        run: |
+          set -euo pipefail
+          APK_PATH=$(ls ${{ steps.signing.outputs.apk_glob }} | head -n 1)
+          echo "Inspecting $APK_PATH"
+          if unzip -p "$APK_PATH" assets/index.android.bundle 2>/dev/null | grep -qE 'x-cg-pro-api-key|pro-api\.coingecko\.com|CG-[A-Za-z0-9_-]{16,}'; then
+            echo "ERROR: Secret or CoinGecko Pro API URL found inside APK bundle!"
+            exit 1
+          fi
+          echo "APK bundle audit passed."
+
+      - name: Upload APK artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: seekerlens-android-apk
+          path: mobile/android/${{ steps.signing.outputs.apk_glob }}
+          if-no-files-found: error
+
+      - name: Publish GitHub Release on version tag
+        if: startsWith(github.ref, 'refs/tags/v')
+        uses: softprops/action-gh-release@v2
+        with:
+          files: mobile/android/${{ steps.signing.outputs.apk_glob }}
+          generate_release_notes: true

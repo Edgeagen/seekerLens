@@ -1,0 +1,106 @@
+name: CI
+
+on:
+  pull_request:
+    branches: [main]
+  push:
+    branches: [main, 'feat/**']
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  security-audit:
+    name: Security & Repo Audit
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Check for committed secrets or keystores
+        run: |
+          set -euo pipefail
+          BAD_FILES=$(git ls-files | grep -E '(^|/)\.env(\.|$)|\.jks$|\.keystore$|\.p8$|\.p12$|google-services\.json$' | grep -v '^\.env\.example$' || true)
+          if [ -n "$BAD_FILES" ]; then
+            echo "ERROR: Forbidden secret/keystore files tracked in git:"
+            echo "$BAD_FILES"
+            exit 1
+          fi
+
+      - name: Verify zero CoinGecko keys or endpoints in mobile/ and landing/
+        run: |
+          set -euo pipefail
+          if grep -rnE 'COINGECKO_API_KEY|x-cg-pro-api-key|pro-api\.coingecko\.com|CG-[A-Za-z0-9_-]{16,}' mobile/ landing/ --exclude-dir=node_modules --exclude-dir=.expo --exclude-dir=android --exclude-dir=dist; then
+            echo "ERROR: Potential CoinGecko API key or direct Pro API URL detected in client code!"
+            exit 1
+          fi
+          echo "Security scan passed: zero leaked keys or client-side CoinGecko endpoints."
+
+  mobile-checks:
+    name: Mobile Checks
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: mobile
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: mobile/package-lock.json
+
+      - name: Install mobile dependencies
+        run: npm ci
+
+      - name: TypeScript type check
+        run: npx tsc --noEmit
+
+      - name: ESLint check
+        run: npm run lint:check
+
+      - name: Prettier format check
+        run: npm run format:check
+
+      - name: Unit & component tests (Vitest)
+        run: npx vitest run --exclude scripts/reset-project.test.ts
+
+  backend-checks:
+    name: Backend Checks
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+
+      - name: Run backend checks when initialized
+        run: |
+          set -euo pipefail
+          if [ ! -f backend/package.json ]; then
+            echo "backend/package.json not initialized yet (Phase 1); skipping."
+            exit 0
+          fi
+          cd backend
+          npm ci
+          npx tsc --noEmit
+          npm test
+
+  landing-checks:
+    name: Landing Checks
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Validate static landing page when initialized
+        run: |
+          set -euo pipefail
+          if [ ! -f landing/index.html ]; then
+            echo "landing/index.html not initialized yet (Phase 7); skipping."
+            exit 0
+          fi
+          test -f landing/privacy/index.html || test -f landing/privacy.html
+          grep -qi 'coingecko' landing/index.html
+          echo "Landing validation passed."
