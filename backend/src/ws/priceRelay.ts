@@ -28,7 +28,12 @@ export function isSupportedSubscription(message: string): boolean {
   }
 }
 
-export function registerPriceRelay(server: Server, apiKey: string, restFallback: (message: string) => Promise<unknown>) {
+export function registerPriceRelay(
+  server: Server,
+  apiKey: string,
+  restFallback: (message: string) => Promise<unknown>,
+  options: { upstreamUrl?: string; fallbackIntervalMs?: number } = {},
+) {
   const clients = new Set<WebSocket>()
   const wss = new WebSocketServer({ noServer: true })
   const upgrade = (request: import('node:http').IncomingMessage, socket: import('node:stream').Duplex, head: Buffer) => {
@@ -59,11 +64,11 @@ export function registerPriceRelay(server: Server, apiKey: string, restFallback:
         }
       }
       void poll()
-      fallbackTimer = setInterval(() => { void poll() }, 15_000)
+      fallbackTimer = setInterval(() => { void poll() }, options.fallbackIntervalMs ?? 15_000)
     }
     const connect = () => {
       if (closed) return
-      upstream = new WebSocket(UPSTREAM_PRICE_URL, { headers: { 'x-cg-pro-api-key': apiKey } })
+      upstream = new WebSocket(options.upstreamUrl ?? UPSTREAM_PRICE_URL, { headers: { 'x-cg-pro-api-key': apiKey } })
       upstream.on('open', () => {
         attempt = 0
         if (fallbackTimer) clearInterval(fallbackTimer)
@@ -89,7 +94,8 @@ export function registerPriceRelay(server: Server, apiKey: string, restFallback:
         client.send(JSON.stringify({ type: 'error', code: 'UNSUPPORTED_SUBSCRIPTION' }))
         return
       }
-      subscriptions.push(message)
+      const parsed = JSON.parse(message) as { command: string }
+      if (parsed.command === 'message') subscriptions.push(message)
       if (upstream?.readyState === WebSocket.OPEN) upstream.send(message)
     })
     client.on('close', () => {
