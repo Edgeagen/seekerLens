@@ -1,5 +1,8 @@
-import 'dotenv/config'
+import { config as loadEnv } from 'dotenv'
 import { z } from 'zod'
+
+// Support both a backend-local .env and the repository-root .env used by the monorepo.
+loadEnv({ path: ['.env', '../.env'] })
 
 const environmentSchema = z.object({
   COINGECKO_API_KEY: z
