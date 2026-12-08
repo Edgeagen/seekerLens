@@ -2,6 +2,12 @@
 
 This is an example of how to use [`@solana-mobile/seeker-connect-react-native`](https://www.npmjs.com/package/@solana-mobile/seeker-connect-react-native) with Expo. `components/seeker-wallet-provider.tsx` wraps it in a React provider and builds transactions with [`@solana/kit`](https://www.npmjs.com/package/@solana/kit); the RPC client and the cluster definitions come from [`@wallet-ui/react-native-kit`](https://www.npmjs.com/package/@wallet-ui/react-native-kit).
 
+## Backend proxy configuration
+
+The typed proxy client reads `EXPO_PUBLIC_BACKEND_BASE_URL` at Expo build time. When it is unset, Android emulator development uses `http://10.0.2.2:8787`. For a physical device, set the variable to a backend URL reachable over the device's network; use a deployed HTTPS URL for release builds. This public value is only the backend address. Keep CoinGecko credentials in the backend environment and out of the mobile app.
+
+The app makes a best-effort `GET /health` request on startup. It retries transient failures a bounded number of times without delaying the first screen or showing an error. Other typed endpoint helpers are available from `src/api/client.ts`.
+
 ## Reset the project
 
 The account and network screens are here to demonstrate the SDK, not to be built on. When you are ready to start your own app, strip them out:
