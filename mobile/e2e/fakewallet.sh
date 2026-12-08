@@ -22,6 +22,9 @@
 #     an earlier flow is still on screen during the next and gets blamed on the wrong test.
 set -uo pipefail
 
+# Git Bash rewrites Android paths such as /sdcard/... before passing them to adb.
+export MSYS_NO_PATHCONV=1
+
 cd "$(dirname "$0")/.."
 
 ADB="${ADB:-${ANDROID_HOME:-$HOME/Library/Android/sdk}/platform-tools/adb}"
@@ -133,6 +136,11 @@ echo "  app:    $APP"
 echo "  wallet: $FW"
 ensure_disconnected || { echo "FATAL: cannot reach a disconnected baseline; is the dev server running?"; exit 1; }
 echo "  baseline: disconnected"
+if ! wait_for 'text="Connected to Devnet"' 1; then
+  tap 'text="CONNECT TO DEVNET"' || { echo "FATAL: cannot select Devnet as the baseline"; exit 1; }
+  wait_for 'text="Connected to Devnet"' 20 || { echo "FATAL: Devnet did not become active"; exit 1; }
+fi
+echo "  network:  devnet"
 
 echo
 echo "=== flows ==="
