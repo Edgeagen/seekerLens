@@ -7,6 +7,7 @@ import { registerApiRateLimit } from './middleware/rateLimit.js'
 import { healthRoute } from './routes/health.js'
 import { rwaRoute } from './routes/rwa.js'
 import { tokenRoute } from './routes/token.js'
+import { fiatQuoteRoute } from './routes/fiatQuote.js'
 
 const app = Fastify({ logger: true })
 
@@ -61,6 +62,7 @@ app.setNotFoundHandler((request, reply) => {
 await app.register(healthRoute)
 await app.register(rwaRoute)
 await app.register(tokenRoute)
+await app.register(fiatQuoteRoute)
 
 try {
   await app.listen({ host: '0.0.0.0', port: env.PORT })
