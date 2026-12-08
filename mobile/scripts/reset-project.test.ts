@@ -12,7 +12,7 @@ const run = promisify(execFile)
 const projectRoot = fileURLToPath(new URL('..', import.meta.url))
 
 /** Copying the whole project is pointless and slow — skip what a reset never looks at. */
-const skipped = new Set(['.expo', 'android', 'coverage', 'dist', 'ios', 'node_modules'])
+const skipped = new Set(['.expo', '.vitest', 'android', 'coverage', 'dist', 'ios', 'node_modules'])
 
 /**
  * Lockfiles are left out so the package manager tests start from a known state. CI installs the

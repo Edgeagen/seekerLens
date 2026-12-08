@@ -23,6 +23,7 @@ expo-env.d.ts
 
 # tests
 coverage/
+.vitest/
 
 # debug
 npm-debug.*
