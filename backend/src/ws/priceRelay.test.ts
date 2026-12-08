@@ -1,4 +1,4 @@
-import { describe, expect, it } from 'vitest'
+import { describe, expect, it, vi } from 'vitest'
 import { createServer } from 'node:http'
 import { once } from 'node:events'
 import { WebSocket, WebSocketServer } from 'ws'
@@ -57,4 +57,51 @@ it('emits actual REST fallback data while the upstream stream is unavailable', a
   client.close()
   await relay.close()
   await new Promise<void>((resolve) => server.close(() => resolve()))
+})
+
+it('authenticates upstream, forwards subscriptions, and replays them after reconnect', async () => {
+  const upstreamHttp = createServer()
+  const upstreamWss = new WebSocketServer({ server: upstreamHttp })
+  upstreamHttp.listen(0, '127.0.0.1')
+  await once(upstreamHttp, 'listening')
+  const upstreamAddress = upstreamHttp.address()
+  if (!upstreamAddress || typeof upstreamAddress === 'string') throw new Error('Expected upstream address')
+
+  const relayHttp = createServer()
+  relayHttp.listen(0, '127.0.0.1')
+  await once(relayHttp, 'listening')
+  const relayAddress = relayHttp.address()
+  if (!relayAddress || typeof relayAddress === 'string') throw new Error('Expected relay address')
+
+  const connections: Array<{ socket: WebSocket; key: string | undefined; messages: string[] }> = []
+  upstreamWss.on('connection', (socket, request) => {
+    const connection = { socket, key: request.headers['x-cg-pro-api-key'] as string | undefined, messages: [] as string[] }
+    connections.push(connection)
+    socket.on('message', (message) => connection.messages.push(message.toString()))
+  })
+  const relay = registerPriceRelay(relayHttp, 'sentinel-test-key', async () => ({}), {
+    upstreamUrl: `ws://127.0.0.1:${upstreamAddress.port}`,
+    fallbackIntervalMs: 10_000,
+  })
+  const upstreamConnected = once(upstreamWss, 'connection')
+  const client = new WebSocket(`ws://127.0.0.1:${relayAddress.port}/ws/prices`)
+  await once(client, 'open')
+  await upstreamConnected
+  expect(connections[0].key).toBe('sentinel-test-key')
+
+  const subscribe = JSON.stringify({ command: 'subscribe', identifier: JSON.stringify({ channel: 'CGSimplePrice' }) })
+  const setTokens = JSON.stringify({ command: 'message', identifier: JSON.stringify({ channel: 'CGSimplePrice' }), data: JSON.stringify({ coin_id: ['bitcoin'], action: 'set_tokens' }) })
+  client.send(subscribe)
+  client.send(setTokens)
+  await vi.waitFor(() => expect(connections[0].messages).toEqual([subscribe, setTokens]))
+
+  const reconnected = once(upstreamWss, 'connection')
+  connections[0].socket.terminate()
+  await reconnected
+  await vi.waitFor(() => expect(connections[1].messages).toEqual([subscribe, setTokens]), { timeout: 2_000 })
+  expect(connections[1].key).toBe('sentinel-test-key')
+  client.close()
+  await relay.close()
+  await new Promise<void>((resolve) => relayHttp.close(() => resolve()))
+  await new Promise<void>((resolve) => upstreamWss.close(() => upstreamHttp.close(() => resolve())))
 })
