@@ -1,4 +1,6 @@
+import { useState } from 'react'
 import { Linking, Pressable, StyleSheet, Text, View } from 'react-native'
+import { designTokens } from '@/constants/design-tokens'
 
 const COINGECKO_URL = 'https://www.coingecko.com'
 
@@ -7,6 +9,8 @@ export interface CoinGeckoAttributionProps {
 }
 
 export function CoinGeckoAttribution({ variant = 'compact' }: CoinGeckoAttributionProps) {
+  const [focused, setFocused] = useState(false)
+
   async function openCoinGecko() {
     try {
       await Linking.openURL(COINGECKO_URL)
@@ -21,8 +25,10 @@ export function CoinGeckoAttribution({ variant = 'compact' }: CoinGeckoAttributi
       <Pressable
         accessibilityRole="link"
         accessibilityLabel="CoinGecko website"
+        onBlur={() => setFocused(false)}
+        onFocus={() => setFocused(true)}
         onPress={() => void openCoinGecko()}
-        style={styles.linkTarget}
+        style={({ pressed }) => [styles.linkTarget, focused && styles.focused, pressed && styles.pressed]}
       >
         <Text style={styles.link}>CoinGecko API</Text>
       </Pressable>
@@ -43,16 +49,26 @@ const styles = StyleSheet.create({
     gap: 2,
   },
   label: {
-    color: '#64748B',
-    fontSize: 12,
+    color: designTokens.color.textSecondary,
+    fontSize: designTokens.font.captionSize,
   },
   link: {
-    color: '#94A3B8',
-    fontSize: 12,
+    color: designTokens.color.textSecondary,
+    fontSize: designTokens.font.captionSize,
     textDecorationLine: 'underline',
   },
   linkTarget: {
-    minHeight: 48,
+    borderColor: 'transparent',
+    borderRadius: designTokens.radius.input,
+    borderWidth: 1,
+    minHeight: designTokens.touchTarget.minimum,
     justifyContent: 'center',
+    paddingHorizontal: designTokens.space.xs,
+  },
+  focused: {
+    borderColor: designTokens.color.focus,
+  },
+  pressed: {
+    opacity: 0.82,
   },
 })

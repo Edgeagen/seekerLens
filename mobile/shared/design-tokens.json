@@ -1,0 +1,68 @@
+{
+  "color": {
+    "canvas": "#07090D",
+    "surface": "#10141D",
+    "surfaceRaised": "#171D28",
+    "hudGlass": "rgba(11, 15, 23, 0.72)",
+    "border": "rgba(255, 255, 255, 0.08)",
+    "borderStrong": "rgba(255, 255, 255, 0.12)",
+    "mint": "#14F195",
+    "cyan": "#38BDF8",
+    "amber": "#F59E0B",
+    "crimson": "#EF4444",
+    "safeSurface": "#073526",
+    "cautionSurface": "#38280B",
+    "dangerSurface": "#3B191D",
+    "dangerText": "#FF8585",
+    "textPrimary": "#F8FAFC",
+    "textSecondary": "#94A3B8",
+    "textMuted": "#94A3B8",
+    "decorativeMuted": "#64748B",
+    "textOnAccent": "#07090D",
+    "focus": "#38BDF8"
+  },
+  "font": {
+    "sansWeb": "Inter, ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, sans-serif",
+    "monoWeb": "'JetBrains Mono', ui-monospace, SFMono-Regular, Consolas, monospace",
+    "sansNative": "sans-serif",
+    "monoNative": "monospace",
+    "displaySize": 28,
+    "titleSize": 20,
+    "bodySize": 16,
+    "labelSize": 13,
+    "captionSize": 12,
+    "lineHeightBody": 24,
+    "displayTracking": -0.56
+  },
+  "space": {
+    "none": 0,
+    "xs": 4,
+    "sm": 8,
+    "md": 12,
+    "lg": 16,
+    "xl": 24,
+    "2xl": 32,
+    "3xl": 48,
+    "4xl": 64
+  },
+  "radius": {
+    "input": 12,
+    "button": 14,
+    "card": 16,
+    "sheet": 28,
+    "pill": 9999
+  },
+  "motion": {
+    "quickMs": 150,
+    "standardMs": 220,
+    "maxMs": 260
+  },
+  "touchTarget": {
+    "minimum": 48
+  },
+  "status": {
+    "safe": { "label": "SAFE", "foreground": "#14F195", "background": "#073526" },
+    "caution": { "label": "CAUTION", "foreground": "#F59E0B", "background": "#38280B" },
+    "highRisk": { "label": "HIGH RISK", "foreground": "#FF8585", "background": "#3B191D" }
+  }
+}

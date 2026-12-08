@@ -1,30 +1,32 @@
 import { StyleSheet } from 'react-native'
+import { designTokens } from './design-tokens'
 
 export const appStyles = StyleSheet.create({
   card: {
-    backgroundColor: '#ffffff',
-    borderColor: '#d1d1d1',
-    borderRadius: 2,
+    backgroundColor: designTokens.color.surface,
+    borderColor: designTokens.color.border,
+    borderRadius: designTokens.radius.card,
     borderWidth: 1,
-    elevation: 1,
-    padding: 4,
+    padding: designTokens.space.lg,
   },
   screen: {
+    backgroundColor: designTokens.color.canvas,
     flex: 1,
-    gap: 16,
-    paddingHorizontal: 8,
+    gap: designTokens.space.lg,
+    paddingHorizontal: designTokens.space.md,
   },
   stack: {
-    gap: 8,
+    gap: designTokens.space.sm,
   },
   textDanger: {
-    color: '#b3261e',
+    color: designTokens.color.dangerText,
   },
   textSuccess: {
-    color: '#1b6b30',
+    color: designTokens.color.mint,
   },
   title: {
-    fontSize: 20,
+    color: designTokens.color.textPrimary,
+    fontSize: designTokens.font.titleSize,
     fontWeight: 'bold',
   },
 })
