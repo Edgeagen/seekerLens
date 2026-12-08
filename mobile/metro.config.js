@@ -7,14 +7,7 @@ const config = getDefaultConfig(__dirname)
 // Worklets 0.13.0's published `src` entry references a file omitted from the
 // package tarball. Resolve the package root to its complete compiled module so
 // Metro can bundle consumers such as react-native-nitro-modules.
-const workletsModuleEntry = path.join(
-  __dirname,
-  'node_modules',
-  'react-native-worklets',
-  'lib',
-  'module',
-  'index.js',
-)
+const workletsModuleEntry = path.join(__dirname, 'node_modules', 'react-native-worklets', 'lib', 'module', 'index.js')
 const defaultResolveRequest = config.resolver.resolveRequest
 config.resolver.resolveRequest = (context, moduleName, platform) => {
   if (moduleName === 'react-native-worklets') {
