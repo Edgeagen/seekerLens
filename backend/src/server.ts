@@ -8,6 +8,7 @@ import { healthRoute } from './routes/health.js'
 import { rwaRoute } from './routes/rwa.js'
 import { tokenRoute } from './routes/token.js'
 import { fiatQuoteRoute } from './routes/fiatQuote.js'
+import { walletRoute } from './routes/wallet.js'
 
 const app = Fastify({ logger: true })
 
@@ -63,6 +64,7 @@ await app.register(healthRoute)
 await app.register(rwaRoute)
 await app.register(tokenRoute)
 await app.register(fiatQuoteRoute)
+await app.register(walletRoute)
 
 try {
   await app.listen({ host: '0.0.0.0', port: env.PORT })
