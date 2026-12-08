@@ -4,6 +4,26 @@ import { WebSocket, WebSocketServer } from 'ws'
 export const UPSTREAM_PRICE_URL = 'wss://stream.coingecko.com/v1'
 const ALLOWED_CHANNELS = new Set(['CGSimplePrice', 'OnchainSimpleTokenPrice'])
 
+export function normalizeRestEvents(channel: string, response: unknown): Array<Record<string, unknown>> {
+  if (channel === 'CGSimplePrice' && typeof response === 'object' && response !== null) {
+    return Object.entries(response).flatMap(([id, value]) => {
+      if (typeof value !== 'object' || value === null) return []
+      const row = value as Record<string, unknown>
+      return [{ c: 'C1', i: id, p: row.usd, pp: row.usd_24h_change, m: row.usd_market_cap, v: row.usd_24h_vol, t: row.last_updated_at }]
+    })
+  }
+  if (channel === 'OnchainSimpleTokenPrice' && typeof response === 'object' && response !== null && 'data' in response) {
+    const attrs = (response as { data?: { attributes?: Record<string, Record<string, string>> } }).data?.attributes
+    if (!attrs?.token_prices) return []
+    return Object.entries(attrs.token_prices).map(([address, price]) => ({
+      c: 'G1', i: `solana:${address}`, p: price, pp: attrs.h24_price_change_percentage?.[address],
+      r: attrs.total_reserve_in_usd?.[address], tr: attrs.total_reserve_in_usd?.[address],
+      t: attrs.last_trade_timestamp?.[address],
+    }))
+  }
+  return []
+}
+
 export function reconnectDelay(attempt: number): number {
   return Math.min(30_000, 500 * 2 ** Math.max(0, attempt - 1))
 }
@@ -48,16 +68,19 @@ export function registerPriceRelay(
     let fallbackTimer: NodeJS.Timeout | undefined
     let attempt = 0
     let closed = false
-    const subscriptions: string[] = []
+    const upstreamMessages: string[] = []
+    const fallbackRequests = new Map<string, string>()
 
     const startFallback = () => {
       if (fallbackTimer) return
       client.send(JSON.stringify({ type: 'stream_status', status: 'rest_fallback' }))
       const poll = async () => {
-        for (const subscription of subscriptions) {
+        for (const [channel, subscription] of fallbackRequests) {
           try {
             const data = await restFallback(subscription)
-            if (client.readyState === WebSocket.OPEN) client.send(JSON.stringify({ type: 'rest_fallback', data }))
+            if (client.readyState === WebSocket.OPEN) {
+              for (const event of normalizeRestEvents(channel, data)) client.send(JSON.stringify(event))
+            }
           } catch {
             if (client.readyState === WebSocket.OPEN) client.send(JSON.stringify({ type: 'stream_status', status: 'rest_fallback_error' }))
           }
@@ -73,7 +96,7 @@ export function registerPriceRelay(
         attempt = 0
         if (fallbackTimer) clearInterval(fallbackTimer)
         fallbackTimer = undefined
-        for (const subscription of subscriptions) upstream?.send(subscription)
+        for (const subscription of upstreamMessages) upstream?.send(subscription)
       })
       upstream.on('message', (data) => {
         if (client.readyState === WebSocket.OPEN) client.send(data.toString())
@@ -94,8 +117,12 @@ export function registerPriceRelay(
         client.send(JSON.stringify({ type: 'error', code: 'UNSUPPORTED_SUBSCRIPTION' }))
         return
       }
-      const parsed = JSON.parse(message) as { command: string }
-      if (parsed.command === 'message') subscriptions.push(message)
+      const parsed = JSON.parse(message) as { command: string; identifier?: string; data?: string }
+      upstreamMessages.push(message)
+      if (parsed.command === 'message' && parsed.identifier && parsed.data) {
+        const identifier = JSON.parse(parsed.identifier) as { channel: string }
+        fallbackRequests.set(identifier.channel, message)
+      }
       if (upstream?.readyState === WebSocket.OPEN) upstream.send(message)
     })
     client.on('close', () => {
