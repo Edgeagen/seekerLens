@@ -5,6 +5,8 @@ import { env } from './config.js'
 import { createApiErrorEnvelope, normalizeUpstreamError } from './lib/envelope.js'
 import { registerApiRateLimit } from './middleware/rateLimit.js'
 import { healthRoute } from './routes/health.js'
+import { rwaRoute } from './routes/rwa.js'
+import { tokenRoute } from './routes/token.js'
 
 const app = Fastify({ logger: true })
 
@@ -57,6 +59,8 @@ app.setNotFoundHandler((request, reply) => {
 })
 
 await app.register(healthRoute)
+await app.register(rwaRoute)
+await app.register(tokenRoute)
 
 try {
   await app.listen({ host: '0.0.0.0', port: env.PORT })
