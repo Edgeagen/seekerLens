@@ -109,6 +109,16 @@ drive() {  # <app-button-text> <wallet-fragment-id> <wallet-button-id>
   sleep 3; app_front
 }
 
+# Fake Wallet separates approving the signed payload from submitting it to the cluster.
+drive_transaction() {
+  tap 'text="SEND TRANSACTION"' || { echo "         (app button not found: SEND TRANSACTION)"; return 1; }
+  wait_for 'id/sign_payloads"' 25 || { echo "         (wallet never reached transaction approval)"; return 2; }
+  tap 'id/btn_authorize"' || { echo "         (wallet approval button not found)"; return 3; }
+  wait_for 'id/btn_send_transaction_to_cluster"' 25 || { echo "         (wallet never reached cluster submission)"; return 4; }
+  tap 'id/btn_send_transaction_to_cluster"' || { echo "         (wallet submit button not found)"; return 5; }
+  sleep 3; app_front
+}
+
 # A wallet-side failure must leave the app unbound, show the user something, and not leak an
 # unhandled rejection.
 injection_test() {  # <label> <wallet-button-id>
@@ -186,7 +196,7 @@ if wait_for 'text="Connected to Devnet"' 1 || { tap 'text="CONNECT TO DEVNET"' &
   if [ -z "$ADDRESS" ]; then
     bad "devnet memo transaction" "connected wallet address was not exposed to the E2E view"
   elif node e2e/fund-devnet.mjs "$ADDRESS"; then
-    if drive "Send transaction" sign_payloads btn_authorize; then
+    if drive_transaction; then
       snap
       SIGNATURE=$(grep -oE 'Signature: [1-9A-HJ-NP-Za-km-z]{64,88}' "$SNAP" | head -1 | sed 's/^Signature: //')
       if [ -n "$SIGNATURE" ] && node e2e/verify-devnet-signature.mjs "$SIGNATURE"; then

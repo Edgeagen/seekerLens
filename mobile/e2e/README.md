@@ -64,6 +64,10 @@ Solana CLI (`solana` and `solana-keygen`). Set `DEVNET_POW_BIN`, `SOLANA_CLI_BIN
 `SOLANA_KEYGEN_BIN` if the commands are not on `PATH`. Set `SOLANA_DEVNET_RPC_URL` to select
 another Devnet RPC endpoint, or `SOLANA_DEVNET_FAUCET_URL` to use a compatible direct faucet.
 
+To fund Fake Wallet from an already-funded local Solana keypair, set
+`SOLANA_DEVNET_FUNDER_KEYPAIR` to that keypair file. The helper sends 0.001 Devnet SOL to the
+connected Fake Wallet account and waits for confirmation; it never prints or uploads the keypair.
+
 ## Testing against a real wallet
 
 Point the tests at a shipping wallet by installing it instead, and expect to drive the approvals by

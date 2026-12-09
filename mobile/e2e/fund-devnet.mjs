@@ -9,6 +9,7 @@ const faucetUrl = process.env.SOLANA_DEVNET_FAUCET_URL || 'https://solana.com/ap
 const cli = process.env.SOLANA_CLI_BIN || 'solana'
 const keygen = process.env.SOLANA_KEYGEN_BIN || 'solana-keygen'
 const pow = process.env.DEVNET_POW_BIN || 'devnet-pow'
+const funderKeypair = process.env.SOLANA_DEVNET_FUNDER_KEYPAIR
 const targetLamports = 30_000_000
 
 if (!address || !/^[1-9A-HJ-NP-Za-km-z]{32,44}$/.test(address)) {
@@ -67,6 +68,29 @@ try {
 } catch (error) {
   console.error(error instanceof Error ? error.message : 'Could not check Fake Wallet Devnet balance')
   process.exit(1)
+}
+
+if (funderKeypair) {
+  try {
+    const receipt = await run(cli, [
+      '--url',
+      rpcUrl,
+      '--keypair',
+      funderKeypair,
+      'transfer',
+      address,
+      '0.001',
+      '--allow-unfunded-recipient',
+    ])
+    const signature = receipt.match(/\b[1-9A-HJ-NP-Za-km-z]{64,88}\b/)?.[0]
+    if (!signature) throw new Error('Devnet funding transfer did not return a signature')
+    await waitForSignature(signature)
+    console.log(`Fake Wallet funded on devnet: ${signature}`)
+    process.exit(0)
+  } catch (error) {
+    console.error(error instanceof Error ? error.message : 'Local Devnet funding failed')
+    process.exit(1)
+  }
 }
 
 const tempDir = await mkdtemp(join(tmpdir(), 'seekerlens-devnet-'))

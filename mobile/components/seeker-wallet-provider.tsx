@@ -98,7 +98,9 @@ export function SeekerWalletProvider({
         const { address } = connected()
         const { value: latestBlockhash } = await client.rpc.getLatestBlockhash().send()
         const transaction = pipe(
-          createTransactionMessage({ version: 0 }),
+          // The memo transaction does not need address lookup tables. Legacy encoding keeps it
+          // compatible with wallets that do not advertise support for versioned transactions.
+          createTransactionMessage({ version: 'legacy' }),
           (message) => setTransactionMessageFeePayer(address, message),
           (message) => setTransactionMessageLifetimeUsingBlockhash(latestBlockhash, message),
           (message) => appendTransactionMessageInstructions(instructions, message),
