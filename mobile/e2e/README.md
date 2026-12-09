@@ -14,15 +14,18 @@ They are not part of `npm run ci` — they need an emulator, so they run when yo
 
 An Android emulator, the app installed on it, and a wallet app to talk to.
 
-**1. Emulator and app.** `npm run android` builds, installs and starts the dev server. Leave it
-running: this is a dev client build, so the app cannot reload its JavaScript without it.
+**1. Emulator and app.** Start an Android emulator or connect a device, then run `npm run android`
+from `mobile/`. This builds and installs the dev client and starts the JavaScript server. Leave the
+server running for the test. The app displays the connected public wallet address in its account
+section so the test can request a devnet faucet airdrop.
 
 **2. Install fakewallet.** The tests drive
 [fakewallet](https://github.com/solana-mobile/mobile-wallet-adapter), a wallet built for testing:
 
 ```bash
-gh release download v2.1.1 -R solana-mobile/mobile-wallet-adapter -p fakewallet-v1-debug.apk
-adb install -r fakewallet-v1-debug.apk
+gh release download v2.1.1 -R solana-mobile/mobile-wallet-adapter \
+  -p fakewallet-v1-debug.apk --dir /tmp/seekerlens-e2e
+adb install -r /tmp/seekerlens-e2e/fakewallet-v1-debug.apk
 ```
 
 **3. One wallet at a time.** With two wallets installed Android raises a chooser, and the detour is
@@ -51,8 +54,19 @@ Those paths are the point. The happy path breaks loudly; a swallowed rejection o
 promise is what actually ships. Every failure test asserts three things — the app stays unbound, it
 tells the user something went wrong, and it does not leak an unhandled rejection.
 
-Nothing here needs SOL. fakewallet's account is empty, and every flow the demo exposes works at a
-zero balance except sending a transaction, which is why sending is not covered.
+The transaction test uses existing Devnet SOL in Fake Wallet when available. Otherwise, it funds a
+temporary local keypair from the Solana Foundation faucet, then sends up to 0.001 SOL to Fake
+Wallet (leaving room for the temporary sender's fee). If the direct faucet endpoint is unavailable,
+it falls back to the Foundation-listed proof-of-work faucet.
+Public Devnet RPC no longer serves `requestAirdrop`. The helper deletes the temporary keypair after
+funding; Fake Wallet still signs the app transaction. The fallback requires `devnet-pow` and the
+Solana CLI (`solana` and `solana-keygen`). Set `DEVNET_POW_BIN`, `SOLANA_CLI_BIN`, or
+`SOLANA_KEYGEN_BIN` if the commands are not on `PATH`. Set `SOLANA_DEVNET_RPC_URL` to select
+another Devnet RPC endpoint, or `SOLANA_DEVNET_FAUCET_URL` to use a compatible direct faucet.
+
+To fund Fake Wallet from an already-funded local Solana keypair, set
+`SOLANA_DEVNET_FUNDER_KEYPAIR` to that keypair file. The helper sends 0.001 Devnet SOL to the
+connected Fake Wallet account and waits for confirmation; it never prints or uploads the keypair.
 
 ## Testing against a real wallet
 
