@@ -54,9 +54,10 @@ Those paths are the point. The happy path breaks loudly; a swallowed rejection o
 promise is what actually ships. Every failure test asserts three things — the app stays unbound, it
 tells the user something went wrong, and it does not leak an unhandled rejection.
 
-The transaction test funds a temporary local keypair from the Solana Foundation faucet, then
-sends up to 0.001 SOL to Fake Wallet (leaving room for the temporary sender's fee). If the direct
-faucet endpoint is unavailable, it falls back to the Foundation-listed proof-of-work faucet.
+The transaction test uses existing Devnet SOL in Fake Wallet when available. Otherwise, it funds a
+temporary local keypair from the Solana Foundation faucet, then sends up to 0.001 SOL to Fake
+Wallet (leaving room for the temporary sender's fee). If the direct faucet endpoint is unavailable,
+it falls back to the Foundation-listed proof-of-work faucet.
 Public Devnet RPC no longer serves `requestAirdrop`. The helper deletes the temporary keypair after
 funding; Fake Wallet still signs the app transaction. The fallback requires `devnet-pow` and the
 Solana CLI (`solana` and `solana-keygen`). Set `DEVNET_POW_BIN`, `SOLANA_CLI_BIN`, or

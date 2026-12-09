@@ -58,6 +58,17 @@ async function waitForSignature(signature) {
   throw new Error('Devnet funding transaction was not confirmed within 60 seconds')
 }
 
+try {
+  const { value: walletLamports } = await rpc('getBalance', [address, { commitment: 'confirmed' }])
+  if (walletLamports >= 10_000) {
+    console.log(`Fake Wallet already has enough Devnet SOL for the memo transaction`)
+    process.exit(0)
+  }
+} catch (error) {
+  console.error(error instanceof Error ? error.message : 'Could not check Fake Wallet Devnet balance')
+  process.exit(1)
+}
+
 const tempDir = await mkdtemp(join(tmpdir(), 'seekerlens-devnet-'))
 const keypairPath = join(tempDir, 'faucet-keypair.json')
 
