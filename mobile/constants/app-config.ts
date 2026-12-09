@@ -7,7 +7,7 @@ import {
 } from '@wallet-ui/react-native-kit'
 
 export class AppConfig {
-  static identity: DappIdentity = { name: 'expo-kit-minimal', uri: 'https://expo-kit-minimal.example.com' }
+  static identity: DappIdentity = { name: 'SeekerLens', uri: 'https://github.com/Edgeagen/seekerLens' }
   static networks: SolanaCluster[] = [
     createSolanaDevnet({ url: 'https://api.devnet.solana.com' }),
     createSolanaLocalnet({ url: 'http://localhost:8899' }),

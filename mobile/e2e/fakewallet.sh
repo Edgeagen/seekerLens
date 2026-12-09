@@ -8,7 +8,8 @@
 # fakewallet from the mobile-wallet-adapter repo. See ./README.md for setup.
 #
 # Why fakewallet and not a shipping wallet: it needs no passcode, no slide-to-approve and no
-# "unknown site" trust prompt, and it can be told to fail on demand. Nothing here needs SOL.
+# "unknown site" trust prompt, and it can be told to fail on demand. The memo transaction gets a
+# small devnet faucet airdrop before submission.
 #
 # Three things this script does deliberately, each of which produced confidently wrong results
 # when it was written the obvious way instead:
@@ -46,6 +47,7 @@ app_front() { $ADB shell am start -n "$APP/.MainActivity" >/dev/null 2>&1; sleep
 rn_err()    { grep -oE 'text="[^"]*(Uncaught|Unhandled)[^"]*"' "$SNAP" | head -1; }
 rn_err_id() { grep -oE 'Uncaught \(in promise, id: [0-9]+' "$SNAP" | grep -oE '[0-9]+$' | tail -1; }
 rn_err_new() { local now; now=$(rn_err_id); [ -n "$now" ] && [ "$now" != "${1:-}" ] && rn_err; }
+wallet_address() { grep -oE 'text="Wallet address: [1-9A-HJ-NP-Za-km-z]{32,44}"' "$SNAP" | head -1 | sed -E 's/^text="Wallet address: ([^"]+)"$/\1/'; }
 
 wait_for() {  # pattern [timeout_s]
   local end=$(( SECONDS + ${2:-20} ))
@@ -129,7 +131,8 @@ injection_test() {  # <label> <wallet-button-id>
 echo "=== preflight ==="
 [ -x "$ADB" ] || { echo "adb not found at $ADB -- set ADB or ANDROID_HOME"; exit 1; }
 [ -n "$APP" ] || { echo "could not read expo.android.package from app.json -- set APP"; exit 1; }
-case "$($ADB devices | sed -n '2p' | wc -l | tr -d ' ')" in 0) echo "no device; run: npm run android"; exit 1;; esac
+DEVICE_COUNT=$($ADB devices | awk 'NR > 1 && $2 == "device" { count++ } END { print count + 0 }')
+[ "$DEVICE_COUNT" -gt 0 ] || { echo "no online Android device; start the MazisPhone AVD or connect a device"; exit 1; }
 $ADB shell pm list packages 2>/dev/null | grep -q "$FW"  || { echo "fakewallet not installed -- see e2e/README.md"; exit 1; }
 $ADB shell pm list packages 2>/dev/null | grep -q "$APP" || { echo "$APP not installed -- run: npm run android"; exit 1; }
 echo "  app:    $APP"
@@ -175,6 +178,30 @@ if tap 'text="CONNECT TO TESTNET"' && wait_for 'text="Connected to Testnet"' 20;
     && ok "cluster switches back to devnet" || bad "cluster switches back to devnet" "never switched back"
 else
   bad "cluster switches to testnet" "never switched"
+fi
+
+if wait_for 'text="Connected to Devnet"' 1 || { tap 'text="CONNECT TO DEVNET"' && wait_for 'text="Connected to Devnet"' 20; }; then
+  snap
+  ADDRESS=$(wallet_address)
+  if [ -z "$ADDRESS" ]; then
+    bad "devnet memo transaction" "connected wallet address was not exposed to the E2E view"
+  elif node e2e/fund-devnet.mjs "$ADDRESS"; then
+    if drive "Send transaction" sign_payloads btn_authorize; then
+      snap
+      SIGNATURE=$(grep -oE 'Signature: [1-9A-HJ-NP-Za-km-z]{64,88}' "$SNAP" | head -1 | sed 's/^Signature: //')
+      if [ -n "$SIGNATURE" ] && node e2e/verify-devnet-signature.mjs "$SIGNATURE"; then
+        ok "memo transaction signed and confirmed on devnet"
+      else
+        bad "memo transaction signed and confirmed on devnet" "app did not show a confirmed signature"
+      fi
+    else
+      bad "memo transaction signed and confirmed on devnet" "Fake Wallet did not complete the transaction handoff"
+    fi
+  else
+    bad "memo transaction signed and confirmed on devnet" "devnet faucet could not fund Fake Wallet"
+  fi
+else
+  bad "devnet memo transaction" "could not restore devnet before transaction"
 fi
 
 snap
